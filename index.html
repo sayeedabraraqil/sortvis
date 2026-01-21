@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Advanced Sorting Visualizer</title>
+
+<style>
+:root {
+  --bg: #020617;
+  --glass: rgba(255,255,255,0.08);
+  --accent: #6366f1;
+  --compare: #ef4444;
+  --swap: #f59e0b;
+  --pivot: #a855f7;
+  --sorted: #22c55e;
+  --text: #e5e7eb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui;
+  background: radial-gradient(circle at top, #1e293b, #020617);
+  color: var(--text);
+}
+
+h1 {
+  text-align: center;
+  margin: 20px 0;
+}
+
+.panel {
+  background: var(--glass);
+  margin: 15px;
+  padding: 15px;
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 15px;
+}
+
+label {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+input, button, select {
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  border: none;
+  background: #020617;
+  color: var(--text);
+}
+
+button {
+  cursor: pointer;
+  background: var(--accent);
+}
+
+button.secondary {
+  background: #334155;
+}
+
+button:hover { opacity: 0.9; }
+
+.container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 20px;
+  padding: 20px;
+}
+
+.card {
+  background: var(--glass);
+  border-radius: 14px;
+  padding: 15px;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  height: 280px;
+  gap: 3px;
+  margin-top: 15px;
+}
+
+.bar {
+  flex: 1;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: height 0.2s, background 0.2s;
+}
+
+.status {
+  font-size: 13px;
+  margin-top: 8px;
+  opacity: 0.85;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Advanced Sorting Visualizer</h1>
+
+<div class="panel">
+  <div class="controls">
+
+    <div>
+      <label>Enter Your Own Elements</label>
+      <input id="customInput" placeholder="Example: 5, 3, 9, 1, 7">
+    </div>
+
+    <div>
+      <label>Total Visualization Time (seconds)</label>
+      <input type="range" min="1" max="20" value="5" id="timeSlider">
+      <div id="timeLabel">5 seconds</div>
+    </div>
+
+    <div>
+      <label>Algorithm</label>
+      <select id="mode">
+        <option value="both">Merge + Quick</option>
+        <option value="merge">Merge Sort</option>
+        <option value="quick">Quick Sort</option>
+      </select>
+    </div>
+
+    <div>
+      <label>Actions</label>
+      <button onclick="applyCustom()">Apply Input</button>
+      <button class="secondary" onclick="shuffle()">Shuffle</button>
+    </div>
+
+    <div>
+      <label>Controls</label>
+      <button onclick="start()">▶ Start</button>
+      <button class="secondary" onclick="pause()">⏸ Pause</button>
+      <button class="secondary" onclick="reset()">⏹ Reset</button>
+    </div>
+
+  </div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h3>Merge Sort</h3>
+    <div id="mergeBars" class="bars"></div>
+    <div id="mergeStatus" class="status"></div>
+  </div>
+
+  <div class="card">
+    <h3>Quick Sort</h3>
+    <div id="quickBars" class="bars"></div>
+    <div id="quickStatus" class="status"></div>
+  </div>
+</div>
+
+<script>
+let base = [];
+let mergeArr = [];
+let quickArr = [];
+let paused = false;
+let MODE = "both";
+let SPEED = 100;
+
+const mergeBars = document.getElementById("mergeBars");
+const quickBars = document.getElementById("quickBars");
+const timeSlider = document.getElementById("timeSlider");
+const timeLabel = document.getElementById("timeLabel");
+
+timeSlider.oninput = () => {
+  timeLabel.textContent = timeSlider.value + " seconds";
+};
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function wait() {
+  while (paused) await sleep(50);
+}
+
+function parseInput() {
+  const raw = document.getElementById("customInput").value;
+  const nums = raw.split(",").map(n => parseInt(n.trim())).filter(n => !isNaN(n));
+  return nums.length ? nums : null;
+}
+
+function applyCustom() {
+  const nums = parseInput();
+  if (!nums) return alert("Please enter valid numbers");
+  base = nums;
+  reset();
+}
+
+function shuffle() {
+  base.sort(() => Math.random() - 0.5);
+  reset();
+}
+
+function reset() {
+  paused = true;
+  mergeArr = [...base];
+  quickArr = [...base];
+  calculateSpeed();
+  render(mergeBars, mergeArr);
+  render(quickBars, quickArr);
+  paused = false;
+}
+
+function calculateSpeed() {
+  const totalSteps = base.length * Math.log2(base.length + 1);
+  SPEED = (timeSlider.value * 1000) / totalSteps;
+}
+
+function render(el, arr, colors = {}) {
+  el.innerHTML = "";
+  arr.forEach((v, i) => {
+    const b = document.createElement("div");
+    b.className = "bar";
+    b.style.height = (v * 4) + "px";
+    b.style.background = colors[i] || "var(--accent)";
+    el.appendChild(b);
+  });
+}
+
+/* MERGE SORT */
+async function mergeSort(arr, l, r) {
+  if (l >= r) return;
+  let m = (l + r) >> 1;
+  await mergeSort(arr, l, m);
+  await mergeSort(arr, m + 1, r);
+  let tmp = [];
+  let i = l, j = m + 1;
+  while (i <= m && j <= r) {
+    await wait();
+    tmp.push(arr[i] < arr[j] ? arr[i++] : arr[j++]);
+    render(mergeBars, arr, {[i]: "var(--compare)", [j]: "var(--compare)"});
+    await sleep(SPEED);
+  }
+  while (i <= m) tmp.push(arr[i++]);
+  while (j <= r) tmp.push(arr[j++]);
+  for (let k = l; k <= r; k++) arr[k] = tmp[k - l];
+  render(mergeBars, arr);
+}
+
+/* QUICK SORT */
+async function quickSort(arr, l, r) {
+  if (l >= r) return;
+  let p = arr[r], i = l;
+  for (let j = l; j < r; j++) {
+    await wait();
+    if (arr[j] < p) [arr[i], arr[j]] = [arr[j], arr[i]], i++;
+    render(quickBars, arr, {[r]: "var(--pivot)", [j]: "var(--compare)"});
+    await sleep(SPEED);
+  }
+  [arr[i], arr[r]] = [arr[r], arr[i]];
+  await quickSort(arr, l, i - 1);
+  await quickSort(arr, i + 1, r);
+}
+
+async function start() {
+  paused = false;
+  MODE = document.getElementById("mode").value;
+  if (MODE !== "quick") mergeSort(mergeArr, 0, mergeArr.length - 1);
+  if (MODE !== "merge") quickSort(quickArr, 0, quickArr.length - 1);
+}
+
+function pause() {
+  paused = !paused;
+}
+
+/* DEFAULT */
+base = [5, 3, 9, 1, 7, 4, 6];
+reset();
+</script>
+
+</body>
+</html>
